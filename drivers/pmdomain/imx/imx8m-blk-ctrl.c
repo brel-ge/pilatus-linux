@@ -13,6 +13,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/regmap.h>
 #include <linux/clk.h>
+#include <linux/mutex.h>
 #include <linux/mfd/syscon.h>
 #include <soc/imx/gpcv2.h>
 #include <linux/mutex.h>
