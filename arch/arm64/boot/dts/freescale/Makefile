@@ -467,6 +467,8 @@ dtb-$(CONFIG_ARCH_MXC) += imx8mp-pilatus-plus-inputech.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-pilatus-plus-marelcom.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-pilatus-plus-test1350.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-pilatus-plus-dev-marelcom.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8mp-pilatus-plus-morz.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8mp-pilatus-plus-dev-morz.dtb
 
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-som-symphony.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-var-som-symphony-2nd-ov5640-m7.dtb

@@ -1,0 +1,53 @@
+/*
+ * Copyright 2026 Bruetsch Elektronik AG
+ *
+ * Pilatus plus with Marelcom display and OAH0428 image sensor.
+ */
+
+#include "imx8mp-pilatus-plus-marelcom.dts"
+
+/* Replace the eiger stub on i2c3@0x12 with the OAH0428 sensor */
+/delete-node/ &eiger_stub;
+
+&i2c3 {
+	oah0428: oah0428@12 {
+		compatible = "btech,oah0428-vvs";
+		reg = <0x12>;
+		clocks = <&clk IMX8MP_CLK_IPP_DO_CLKO2>;
+		clock-names = "csi_mclk";
+		csi_id = <0>;
+		mclk = <24000000>;
+		mclk_source = <0>;
+		mipi_csi;
+		status = "okay";
+
+		port {
+			oah0428_mipi_ep: endpoint {
+				remote-endpoint = <&mipi_csi0_ep>;
+				data-lanes = <1 2>;
+				clock-lanes = <0>;
+			};
+		};
+	};
+};
+
+&mipi_csi0_ep {
+	remote-endpoint = <&oah0428_mipi_ep>;
+	data-lanes = <2>;
+	csis-hs-settle = <13>;
+	csis-clk-settle = <2>;
+	csis-wclk;
+};
+
+/* OAH0428 goes through the ISP, not the ISI */
+&isi_0 {
+	status = "disabled";
+};
+
+&isp_0 {
+	status = "okay";
+};
+
+&dewarp {
+	status = "okay";
+};

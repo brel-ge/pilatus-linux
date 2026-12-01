@@ -38,6 +38,8 @@ install: install_modules
   cp arch/arm64/boot/dts/freescale/imx8mp-pilatus-plus-inputech.dtb /tftpboot
   cp arch/arm64/boot/dts/freescale/imx8mp-pilatus-plus-marelcom.dtb /tftpboot
   cp arch/arm64/boot/dts/freescale/imx8mp-pilatus-plus-dev-marelcom.dtb /tftpboot
+  cp arch/arm64/boot/dts/freescale/imx8mp-pilatus-plus-morz.dtb /tftpboot
+  cp arch/arm64/boot/dts/freescale/imx8mp-pilatus-plus-dev-morz.dtb /tftpboot
   cp arch/arm64/boot/dts/freescale/imx8mp-pilatus-plus-test1350.dtb /tftpboot
 
 docker_mrproper:
