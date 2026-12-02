@@ -26,8 +26,6 @@
 #include "vvsensor.h"
 
 #define BTECH_FPD_VVS_NAME "btech-fpd-vvs"
-#define BTECH_FPD_VVS_FPS 30
-#define BTECH_FPD_VVS_FPS_Q10 (BTECH_FPD_VVS_FPS * (1 << SENSOR_FIX_FRACBITS))
 #define BTECH_FPD_VVS_DEFAULT_MCLK 24000000UL
 #define BTECH_FPD_VVS_CSI_MAX_PIXEL_CLK 100000000UL
 #define Q10(x) ((x) * (1 << SENSOR_FIX_FRACBITS))
@@ -47,7 +45,7 @@ struct btech_fpd_vvs_mode {
 	struct vvcam_mode_info_s info;
 };
 
-#define BTECH_FPD_VVS_AE_INFO(frame_lines, line_ns, max_lines, max_gain)       \
+#define BTECH_FPD_VVS_AE_INFO(fps, frame_lines, line_ns, max_lines, max_gain)  \
 	{                                                                        \
 		.def_frm_len_lines = (frame_lines),                              \
 		.curr_frm_len_lines = (frame_lines),                             \
@@ -60,10 +58,10 @@ struct btech_fpd_vvs_mode {
 		.min_dgain = Q10(1),                                             \
 		.start_exposure = Q10(22),                                       \
 		.gain_step = 1,                                                  \
-		.cur_fps = BTECH_FPD_VVS_FPS_Q10,                                \
-		.max_fps = BTECH_FPD_VVS_FPS_Q10,                                \
-		.min_fps = BTECH_FPD_VVS_FPS_Q10,                                \
-		.min_afps = BTECH_FPD_VVS_FPS_Q10,                               \
+		.cur_fps = Q10(fps),                                             \
+		.max_fps = Q10(fps),                                             \
+		.min_fps = Q10(fps),                                             \
+		.min_afps = Q10(fps),                                            \
 		.int_update_delay_frm = 1,                                       \
 		.gain_update_delay_frm = 1,                                      \
 	}
@@ -94,14 +92,14 @@ struct btech_fpd_vvs_mode {
 static struct btech_fpd_vvs_mode btech_fpd_vvs_modes[] = {
 	BTECH_FPD_VVS_MODE(BTECH_FPD_VVS_OCHTA10_400, MEDIA_BUS_FMT_SGRBG10_1X10,
 			   400, 400, BAYER_GRBG,
-			   BTECH_FPD_VVS_AE_INFO(0x02dc, 45537, 0x01ca, 3)),
+			   BTECH_FPD_VVS_AE_INFO(30, 0x02dc, 45537, 0x01ca, 3)),
 	BTECH_FPD_VVS_MODE(BTECH_FPD_VVS_OCHFA10_720, MEDIA_BUS_FMT_SBGGR10_1X10,
 			   720, 720, BAYER_BGGR,
-			   BTECH_FPD_VVS_AE_INFO(0x02dc, 45537, 0x02d6, 3)),
-	/* VTS 0x380 at 30 frames per second. */
+			   BTECH_FPD_VVS_AE_INFO(30, 0x02dc, 45537, 0x02d6, 3)),
+	/* VTS 0x380 at 60 frames per second. */
 	BTECH_FPD_VVS_MODE(BTECH_FPD_VVS_OCHSA10_640, MEDIA_BUS_FMT_SBGGR10_1X10,
 			   640, 480, BAYER_BGGR,
-			   BTECH_FPD_VVS_AE_INFO(0x0380, 37202, 0x0378, 10)),
+			   BTECH_FPD_VVS_AE_INFO(60, 0x0380, 18601, 0x0378, 10)),
 };
 
 struct btech_fpd_vvs {
@@ -130,6 +128,12 @@ static void btech_fpd_vvs_select_mode(struct btech_fpd_vvs *sensor,
 	sensor->fmt.code = mode->code;
 	sensor->fmt.width = mode->info.size.width;
 	sensor->fmt.height = mode->info.size.height;
+}
+
+/* Whole frames per second; the modes run at a fixed rate. */
+static u32 btech_fpd_vvs_fps(const struct btech_fpd_vvs_mode *mode)
+{
+	return mode->info.ae_info.max_fps >> SENSOR_FIX_FRACBITS;
 }
 
 static const struct btech_fpd_vvs_mode *
@@ -257,14 +261,17 @@ btech_fpd_vvs_enum_frame_interval(struct v4l2_subdev *sd,
 				  struct v4l2_subdev_state *sd_state,
 				  struct v4l2_subdev_frame_interval_enum *fie)
 {
+	const struct btech_fpd_vvs_mode *mode;
+
 	if (fie->pad || fie->index)
 		return -EINVAL;
 
-	if (!btech_fpd_vvs_find_mode(fie->width, fie->height, fie->code))
+	mode = btech_fpd_vvs_find_mode(fie->width, fie->height, fie->code);
+	if (!mode)
 		return -EINVAL;
 
 	fie->interval.numerator = 1;
-	fie->interval.denominator = BTECH_FPD_VVS_FPS;
+	fie->interval.denominator = btech_fpd_vvs_fps(mode);
 	return 0;
 }
 
@@ -369,11 +376,13 @@ static long btech_fpd_vvs_priv_ioctl(struct v4l2_subdev *sd, unsigned int cmd,
 	case VVSENSORIOC_G_RESERVE_ID:
 		return btech_fpd_vvs_put_u32(arg, 0);
 	case VVSENSORIOC_G_FPS:
-		return btech_fpd_vvs_put_u32(arg, BTECH_FPD_VVS_FPS_Q10);
+		return btech_fpd_vvs_put_u32(arg,
+					     sensor->mode->info.ae_info.cur_fps);
 	case VVSENSORIOC_S_FPS:
 		if (copy_from_user(&value, arg, sizeof(value)))
 			return -EIO;
-		return value == BTECH_FPD_VVS_FPS_Q10 ? 0 : -EINVAL;
+		return value == sensor->mode->info.ae_info.cur_fps ? 0 :
+								     -EINVAL;
 	case VVSENSORIOC_S_POWER:
 		if (copy_from_user(&value, arg, sizeof(value)))
 			return -EIO;
