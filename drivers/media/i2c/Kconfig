@@ -866,14 +866,16 @@ config VIDEO_OAH0428
 	help
 	  If you plan to use the OAH0428 sensor with your system, say Y here.
 
-config VIDEO_OAH0428_VVS
-	tristate "OAH0428 camera support using ISP"
+config VIDEO_BTECH_FPD_VVS
+	tristate "Brütsch FPD-Link camera units through the ISP"
 	depends on VIDEO_DEV && I2C
 	select MEDIA_CONTROLLER
 	select VIDEO_V4L2_SUBDEV_API
 	select V4L2_FWNODE
 	help
-	  If you plan to use the OAH0428 sensor with your system, say Y here.
+	  VVCAM sensor stub for the Brütsch camera units (Eiger with the OCHSA10,
+	  moRZescope handpiece with the OAH0428) behind the DS90UB954 deserializer,
+	  for the i.MX8MP ISP. Userspace programs the camera units.
 
 endif
 
